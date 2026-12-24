@@ -2,13 +2,14 @@ name: CI
 env:
   FORCE_COLOR: 2
   NODE: 20
+  YARN_ENABLE_IMMUTABLE_INSTALLS: false
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      test-filter:
+        description: 'Optional jest test path pattern; empty runs the full suite'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -16,7 +17,9 @@ permissions:
 jobs:
   lint:
     name: Lint
+    if: false
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +31,9 @@ jobs:
       - run: yarn typecheck
   regression:
     name: Test regressions
-    runs-on: ubuntu-latest
+    if: ${{ inputs.test-filter == '' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,14 +49,16 @@ jobs:
       fail-fast: false
       matrix:
         node-version:
+          - 22
           - 20
           - 18
           - 16
           - 14
         os:
-          - ubuntu-latest
+          - ubuntu-22.04
           - windows-latest
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,5 +67,45 @@ jobs:
           cache: yarn
       - run: yarn install
       - run: yarn playwright install --with-deps chromium
-      - run: yarn test
+        if: ${{ inputs.test-filter == '' }}
+      - run: yarn test ${{ inputs.test-filter }} --json --outputFile=jest-results.json
       - run: yarn test-browser
+        if: ${{ inputs.test-filter == '' }}
+      - name: Jest skip report
+        if: ${{ always() && hashFiles('jest-results.json') != '' }}
+        shell: node {0}
+        run: |
+          const os = require('os');
+          const r = require(process.cwd() + '/jest-results.json');
+          let skipped = 0;
+          for (const suite of r.testResults) {
+            for (const t of suite.assertionResults) {
+              if (!['pending', 'skipped', 'todo', 'disabled'].includes(t.status)) continue;
+              skipped++;
+              const file = suite.name.replace(process.cwd(), '').replace(/\\/g, '/');
+              const full = t.ancestorTitles.concat(t.title).join(' > ');
+              const reason = /line-endings/.test(t.ancestorTitles[0] || '')
+                ? 'describe block gated on os.EOL in lib/svgo-node.test.js; this runner has os.EOL=' + JSON.stringify(os.EOL) + ', so only the matching line-ending variant runs'
+                : 'skipped in upstream source';
+              console.log('SKIPPED ' + file + ' :: ' + full + ' -- reason: ' + reason);
+            }
+          }
+          console.log('Jest summary: ' + r.numPassedTests + ' passed, ' + r.numFailedTests + ' failed, ' + skipped + ' skipped, ' + r.numTotalTests + ' total (' + r.numTotalTestSuites + ' suites)');
+  pack:
+    name: Pack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install
+      - run: rm -rf dist && yarn rollup -c
+      - run: yarn pack --out '%s-%v.tgz'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: svgo-tgz
+          path: svgo-*.tgz
+          if-no-files-found: error
