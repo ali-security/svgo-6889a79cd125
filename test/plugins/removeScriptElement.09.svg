@@ -1,0 +1,16 @@
+Keeps elements whose prefix is bound by the parser (xml) rather than by an
+xmlns: attribute, without throwing.
+
+===
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <xml:script/>
+  <circle cx="50" cy="50" r="50"/>
+</svg>
+
+@@@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+    <xml:script/>
+    <circle cx="50" cy="50" r="50"/>
+</svg>
