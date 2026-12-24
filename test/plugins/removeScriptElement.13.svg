@@ -1,0 +1,31 @@
+Removes executable URLs from HTML href and src attributes inside foreignObject
+elements, including mixed-case schemes and schemes split by ASCII tabs, while
+preserving inert URLs.
+
+===
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <foreignObject width="300" height="300">
+    <xhtml:iframe src="java&#9;script:alert(1)" title="Frame"/>
+    <xhtml:embed src="data:image/svg+xml,&lt;svg onload='alert(1)'/&gt;" type="image/svg+xml"/>
+    <xhtml:a href="JavaScript:alert(1)" xlink:href="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">Link</xhtml:a>
+    <xhtml:img src="data:image/png;base64,iVBORw0KGgo=" ONERROR="alert(1)"/>
+    <xhtml:a href="https://example.com/">Safe link</xhtml:a>
+  </foreignObject>
+</svg>
+
+@@@
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:xlink="http://www.w3.org/1999/xlink">
+    <foreignObject width="300" height="300">
+        <xhtml:iframe title="Frame"/>
+        <xhtml:embed type="image/svg+xml"/>
+        <xhtml:a>
+            Link
+        </xhtml:a>
+        <xhtml:img src="data:image/png;base64,iVBORw0KGgo="/>
+        <xhtml:a href="https://example.com/">
+            Safe link
+        </xhtml:a>
+    </foreignObject>
+</svg>

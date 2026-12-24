@@ -1,0 +1,22 @@
+Keeps namespace declarations inside foreignObject elements, even when the
+prefix looks like an event attribute, so elements after the foreignObject still
+resolve to the correct namespace and scripts in them are removed.
+
+===
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:onx="http://www.w3.org/2000/svg">
+  <foreignObject width="300" height="300">
+    <div xmlns="http://www.w3.org/1999/xhtml" xmlns:onx="https://example.com/custom">Visual HTML</div>
+  </foreignObject>
+  <onx:script>alert(1)</onx:script>
+</svg>
+
+@@@
+
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:onx="http://www.w3.org/2000/svg">
+    <foreignObject width="300" height="300">
+        <div xmlns="http://www.w3.org/1999/xhtml" xmlns:onx="https://example.com/custom">
+            Visual HTML
+        </div>
+    </foreignObject>
+</svg>
